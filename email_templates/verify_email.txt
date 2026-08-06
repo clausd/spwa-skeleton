@@ -1,0 +1,11 @@
+Subject: Verify your {{app_name}} account
+
+Hi {{username}},
+
+Please verify your email address by clicking the link below:
+
+  {{verify_url}}
+
+This link expires in 24 hours.
+
+If you didn't sign up for {{app_name}}, ignore this email.

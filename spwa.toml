@@ -1,0 +1,13 @@
+# spwa project config — safe to commit (contains no secrets)
+
+[app]
+name = "spwa-skeleton"
+package = "spwa_skeleton"
+
+[stacks]
+
+[capabilities]
+identity = true
+db = true
+mail = true
+cron = false

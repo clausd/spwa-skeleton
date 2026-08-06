@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>spwa-skeleton</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 460px; margin: 0 auto; padding: 40px 20px; background: #fafafa; color: #222;
+        }
+        h1 { margin: 0 0 8px; font-size: 24px; }
+        .sub { color: #666; margin: 0 0 32px; font-size: 14px; }
+        .card { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 24px; }
+        input, button {
+            width: 100%; padding: 10px 12px; border: 1px solid #ddd;
+            border-radius: 6px; font-size: 15px; margin-bottom: 10px;
+        }
+        button { background: #222; color: white; border: none; cursor: pointer; }
+        button:hover { background: #000; }
+        button.link { background: none; color: #0066cc; padding: 0; text-decoration: underline; text-align: left; margin: 4px 0 0; }
+        .err { color: #b00; font-size: 13px; margin: 4px 0 12px; }
+        .ok { color: #060; font-size: 13px; margin: 4px 0 12px; }
+        .signed-in { margin-top: 16px; padding: 16px; background: #f0fff0; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>spwa-skeleton</h1>
+        <p class="sub">This is the lean skeleton. Replace this UI with your app.</p>
+
+        <div v-if="user" class="card">
+            <p><strong>{{ user.username }}</strong></p>
+            <p class="sub">Signed in. Bearer token stored in localStorage.</p>
+            <button @click="logout">log out</button>
+        </div>
+
+        <div v-else-if="mode === 'login'" class="card">
+            <input v-model="username" placeholder="username" autocomplete="username">
+            <input v-model="password" type="password" placeholder="password" autocomplete="current-password">
+            <p v-if="error" class="err">{{ error }}</p>
+            <button @click="login" :disabled="busy">log in</button>
+            <button class="link" @click="mode = 'register'">no account? sign up</button>
+        </div>
+
+        <div v-else class="card">
+            <input v-model="username" placeholder="username" autocomplete="username">
+            <input v-model="email" type="email" placeholder="email" autocomplete="email">
+            <input v-model="password" type="password" placeholder="password (min 8)" autocomplete="new-password">
+            <p v-if="error" class="err">{{ error }}</p>
+            <p v-if="notice" class="ok">{{ notice }}</p>
+            <button @click="register" :disabled="busy">sign up</button>
+            <button class="link" @click="mode = 'login'">have an account? log in</button>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const mode = ref('login');
+                const username = ref('');
+                const password = ref('');
+                const email = ref('');
+                const error = ref('');
+                const notice = ref('');
+                const busy = ref(false);
+                const user = ref(null);
+
+                const api = async (path, body) => {
+                    const opts = { method: body ? 'POST' : 'GET', headers: {} };
+                    const token = localStorage.getItem('spwa_token');
+                    if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+                    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+                    const r = await fetch(path, opts);
+                    const data = await r.json();
+                    if (!r.ok) throw new Error(data.error || 'request failed');
+                    return data;
+                };
+
+                const login = async () => {
+                    busy.value = true; error.value = '';
+                    try {
+                        const r = await api('/login', { username: username.value, password: password.value });
+                        localStorage.setItem('spwa_token', r.token);
+                        await loadUser();
+                    } catch (e) { error.value = e.message; } finally { busy.value = false; }
+                };
+
+                const register = async () => {
+                    busy.value = true; error.value = ''; notice.value = '';
+                    try {
+                        const r = await api('/register', {
+                            username: username.value, password: password.value, email: email.value,
+                        });
+                        notice.value = r.message || 'Account created. Check your email.';
+                    } catch (e) { error.value = e.message; } finally { busy.value = false; }
+                };
+
+                const logout = async () => {
+                    try { await api('/logout', {}); } catch {}
+                    localStorage.removeItem('spwa_token');
+                    user.value = null;
+                };
+
+                const loadUser = async () => {
+                    try {
+                        const r = await api('/hello');
+                        user.value = { username: r.hello };
+                    } catch {
+                        localStorage.removeItem('spwa_token');
+                        user.value = null;
+                    }
+                };
+
+                onMounted(async () => {
+                    if (new URLSearchParams(location.search).get('verify')) {
+                        const token = new URLSearchParams(location.search).get('verify');
+                        try {
+                            await api('/verify_email/' + token);
+                            notice.value = 'Email verified — please log in.';
+                            window.history.replaceState({}, '', '/');
+                        } catch (e) { error.value = e.message; }
+                    }
+                    if (localStorage.getItem('spwa_token')) await loadUser();
+                });
+
+                return { mode, username, password, email, error, notice, busy, user, login, register, logout };
+            },
+        }).mount('#app');
+    </script>
+</body>
+</html>
