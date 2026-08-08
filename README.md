@@ -24,4 +24,10 @@ spwa deploy
 - Delete `/hello` in `main.py` and add your own routes.
 - Add a migration in `migrations/001-init.sql` for your app's tables.
 
-For a richer example that exercises the DB + cron capabilities end-to-end, see the [spwa-todo](https://github.com/spwa-platform/spwa-todo) reference app.
+For a richer example that exercises the DB + cron capabilities end-to-end, see the [spwa-todo](https://github.com/clausd/spwa-todo) reference app.
+
+## License
+
+[MPL-2.0](LICENSE). The skeleton is a starting point — after `spwa init` you
+own the copy and can change the license, but if you keep this file, please
+keep the LICENSE next to it.

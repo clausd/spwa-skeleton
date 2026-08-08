@@ -3,6 +3,7 @@ name = "spwa-skeleton"
 version = "0.1.0"
 description = "Lean spwa app skeleton — replace me after `spwa init`."
 requires-python = ">=3.11"
+license = { text = "MPL-2.0" }
 dependencies = [
     "spwa>=0.1.0",
 ]
