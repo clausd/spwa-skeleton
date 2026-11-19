@@ -4,6 +4,8 @@ Replace this file with your app. What's here already works:
   - Vue login/signup page served at /
   - POST /login, POST /register, GET /verify_email/{token} from spwa.identity
   - Bearer-token authentication (Authorization: Bearer <token>)
+  - Personal API tokens for agents/scripts: GET/POST/DELETE /api-tokens
+  - Installable as a PWA: /manifest.webmanifest + /sw.js (icons in static/icons/)
 """
 from pathlib import Path
 
@@ -13,7 +15,7 @@ from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from spwa import db, identity
+from spwa import db, identity, pwa, tokens
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -35,6 +37,8 @@ app.include_router(identity.router(
     app_url=APP_URL or "",
     email_template=EMAIL_TEMPLATE if EMAIL_TEMPLATE.exists() else None,
 ))
+app.include_router(tokens.router(get_db, dialect))
+app.include_router(pwa.router(APP_DISPLAY_NAME, theme_color="#222222", background_color="#fafafa"))
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 

@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>spwa-skeleton</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#222222">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <style>
         * { box-sizing: border-box; }
@@ -24,6 +27,15 @@
         .err { color: #b00; font-size: 13px; margin: 4px 0 12px; }
         .ok { color: #060; font-size: 13px; margin: 4px 0 12px; }
         .signed-in { margin-top: 16px; padding: 16px; background: #f0fff0; border-radius: 6px; }
+        h2 { font-size: 16px; margin: 24px 0 4px; }
+        .row { display: flex; gap: 8px; }
+        .row > * { width: auto; flex: 1; }
+        .row select { flex: 0 0 90px; padding: 10px 6px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 10px; }
+        .token-new { background: #fffbe6; border: 1px solid #f0e0a0; border-radius: 6px; padding: 10px; margin-bottom: 12px; font-size: 13px; }
+        .token-new code { display: block; word-break: break-all; margin-top: 6px; font-size: 12px; }
+        ul.tokens { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+        ul.tokens li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid #eee; }
+        ul.tokens button { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; background: #fff; color: #b00; border: 1px solid #ddd; }
     </style>
 </head>
 <body>
@@ -35,6 +47,29 @@
             <p><strong>{{ user.username }}</strong></p>
             <p class="sub">Signed in. Bearer token stored in localStorage.</p>
             <button @click="logout">log out</button>
+
+            <h2>API access</h2>
+            <p class="sub">Tokens let an agent or script use this app as you. Send as <code>Authorization: Bearer …</code>.</p>
+            <div v-if="newToken" class="token-new">
+                Copy this now — it won't be shown again:
+                <code>{{ newToken }}</code>
+            </div>
+            <div class="row">
+                <input v-model="tokenName" placeholder="token name, e.g. claude">
+                <select v-model="tokenScope">
+                    <option value="write">write</option>
+                    <option value="read">read</option>
+                </select>
+            </div>
+            <p v-if="error" class="err">{{ error }}</p>
+            <button @click="createToken" :disabled="busy || !tokenName">create token</button>
+            <ul class="tokens">
+                <li v-for="t in apiTokens" :key="t.id">
+                    <span><strong>{{ t.name }}</strong> · {{ t.prefix }}… · {{ t.scope }}
+                        · {{ t.last_used_at ? 'used ' + t.last_used_at.slice(0, 10) : 'never used' }}</span>
+                    <button @click="revokeToken(t)">revoke</button>
+                </li>
+            </ul>
         </div>
 
         <div v-else-if="mode === 'login'" class="card">
@@ -69,9 +104,13 @@
                 const notice = ref('');
                 const busy = ref(false);
                 const user = ref(null);
+                const apiTokens = ref([]);
+                const tokenName = ref('');
+                const tokenScope = ref('write');
+                const newToken = ref('');
 
-                const api = async (path, body) => {
-                    const opts = { method: body ? 'POST' : 'GET', headers: {} };
+                const api = async (path, body, method) => {
+                    const opts = { method: method || (body ? 'POST' : 'GET'), headers: {} };
                     const token = localStorage.getItem('spwa_token');
                     if (token) opts.headers['Authorization'] = 'Bearer ' + token;
                     if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
@@ -104,16 +143,39 @@
                     try { await api('/logout', {}); } catch {}
                     localStorage.removeItem('spwa_token');
                     user.value = null;
+                    newToken.value = '';
+                    apiTokens.value = [];
                 };
 
                 const loadUser = async () => {
                     try {
                         const r = await api('/hello');
                         user.value = { username: r.hello };
+                        await loadTokens();
                     } catch {
                         localStorage.removeItem('spwa_token');
                         user.value = null;
                     }
+                };
+
+                const loadTokens = async () => {
+                    apiTokens.value = await api('/api-tokens');
+                };
+
+                const createToken = async () => {
+                    busy.value = true; error.value = '';
+                    try {
+                        const r = await api('/api-tokens', { name: tokenName.value, scope: tokenScope.value });
+                        newToken.value = r.token;
+                        tokenName.value = '';
+                        await loadTokens();
+                    } catch (e) { error.value = e.message; } finally { busy.value = false; }
+                };
+
+                const revokeToken = async (t) => {
+                    if (!confirm(`Revoke "${t.name}"? Anything using it stops working.`)) return;
+                    await api('/api-tokens/' + t.id, null, 'DELETE');
+                    await loadTokens();
                 };
 
                 onMounted(async () => {
@@ -128,9 +190,13 @@
                     if (localStorage.getItem('spwa_token')) await loadUser();
                 });
 
-                return { mode, username, password, email, error, notice, busy, user, login, register, logout };
+                return { mode, username, password, email, error, notice, busy, user, login, register, logout,
+                         apiTokens, tokenName, tokenScope, newToken, createToken, revokeToken };
             },
         }).mount('#app');
+
+        // Makes the app installable. The worker caches nothing (see spwa.pwa).
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
     </script>
 </body>
 </html>
